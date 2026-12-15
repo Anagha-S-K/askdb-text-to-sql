@@ -10,14 +10,14 @@ MODEL = os.getenv("MODEL_NAME") #loading the model
 RETRYABLE = (429, 500, 503, 504) 
 
 
-def ask_llm(contents, system=None, temperature=0.4, max_retries=3):
-    config = types.GenerateContentConfig(system_instruction=system, temperature=temperature)
+def ask_llm(contents, system=None, temperature=0.4, max_retries=3, schema=None):
+    config = types.GenerateContentConfig(system_instruction=system, temperature=temperature, response_mime_type="application/json" if schema else None, response_schema=schema)
 
     for attempt in range(max_retries+1):
     
         try:
             response=client.models.generate_content(model=MODEL, contents=contents, config=config)
-            return response.text
+            return response.parsed if schema else response.text
         except errors.APIError as e:
             if e.code not in RETRYABLE or attempt == max_retries:
                 raise
