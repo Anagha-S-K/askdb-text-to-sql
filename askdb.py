@@ -96,6 +96,13 @@ conn = psycopg.connect(host="localhost", port=5433, dbname="fintech", user="askd
 
 cur=conn.cursor() #creates an SQL sender
 
+def log_query(question, sql, outcome):  # a function with 3 inputs
+    cur.execute(
+        "INSERT INTO audit_log (question, generated_sql, outcome) VALUES (%s, %s, %s);",  # 3 columns, 3 slots
+        (question, sql, outcome),  # values in the same order as the columns
+    )
+    conn.commit()  # saves the row; without this the log line is lost
+
 
 while True:
     user_text = input("You: ") #users query
@@ -107,12 +114,14 @@ while True:
 
     if answer.sql.strip() == "CANNOT_ANSWER": #not a query: CANNOT_ANSWER is a signal for the code, never shown to the user
         print("AI:", answer.explanation) #tells the user why it can't answer
+        log_query(user_text, None, "cannot_answer")
         continue #skips the rest and asks for the next question
 
     print("AI:", answer.sql)#prints AI reply - only the sql part
     print("AI:", answer.explanation)#prints AI reply - only the explantion part
     cur.execute(answer.sql) #runs the SQL as askdb_reader
     rows = cur.fetchall() #gets all result rows as a list of tuples
+    log_query(user_text, answer.sql, "ok") 
     for r in rows:
         print(r) #prints one row per line
     
